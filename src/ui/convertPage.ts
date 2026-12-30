@@ -45,14 +45,15 @@ export function renderConvertPage(root: HTMLElement): void {
     update();
   }
 
-  const loadLog = (file: File) =>
-    readFile(file, (bytes) => {
-      // Cleared first: the old table must not stay after a file that fails to load.
-      log = null;
-      range = { from: null, to: null };
-      splitIds.clear();
+  function loadLog(file: File): Promise<void> {
+    // Cleared before the file is read: the old table must not stay if the new file fails.
+    log = null;
+    range = { from: null, to: null };
+    splitIds.clear();
+    return readFile(file, (bytes) => {
       log = parseWorkbook(bytes);
     });
+  }
 
   const loadTemplateFile = (file: File) =>
     readFile(file, (bytes) => {

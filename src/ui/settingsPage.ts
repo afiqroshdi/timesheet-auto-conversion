@@ -14,7 +14,8 @@ export function renderSettingsPage(root: HTMLElement): void {
   function save(change: (s: Settings) => Settings): void {
     error.textContent = '';
     try {
-      saveSettings(change(loadSettings()));
+      // Checked first: a stored value that cannot be read back would reset all settings.
+      saveSettings(parseSettings(JSON.stringify(change(loadSettings()))));
     } catch (e) {
       error.textContent = e instanceof Error ? e.message : String(e);
     }
@@ -53,7 +54,12 @@ export function renderSettingsPage(root: HTMLElement): void {
   }
 
   function date(name: 'from' | 'to', label: string): HTMLLabelElement {
-    const input = el('input', { type: 'date', name, value: settings[name] ?? '' });
+    const input = el('input', {
+      type: 'date',
+      name,
+      max: '9999-12-31',
+      value: settings[name] ?? '',
+    });
     input.addEventListener('change', () => save((s) => ({ ...s, [name]: input.value || null })));
     return el('label', {}, `${label} `, input);
   }

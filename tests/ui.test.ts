@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../src/core/settings';
 import { loadSettings, loadTemplate, saveSettings, saveTemplate } from '../src/ui/storage';
 import { makeTemplate, makeXlsx } from './fixtures';
-import type { Cell } from '../src/core/xlsx';
+import { readSheet, type Cell } from '../src/core/xlsx';
 
 // Excel serials: Monday 2 March and Saturday 7 March 2026.
 const MONDAY = 46083;
@@ -166,6 +166,45 @@ describe('convert page', () => {
     expect(names).toEqual(['ZDA Upload March 2026.xlsx']);
   });
 
+  it('downloads the split rows after Split', async () => {
+    saveTemplate(makeTemplate());
+    saveSettings(NO_TOP_UP);
+    let blob: Blob | undefined;
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: (b: Blob) => ((blob = b), 'blob:x'),
+      revokeObjectURL: () => {},
+    }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await convertPage();
+    await loadLog([[MONDAY, 'Alpha', 7]]);
+    button('Split')!.click();
+    download().click();
+
+    const bytes = await new Promise<ArrayBuffer>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.readAsArrayBuffer(blob!);
+    });
+    const sheet = readSheet(new Uint8Array(bytes), 'ZDA');
+    expect([...sheet.keys()]).toEqual([1, 2, 3]);
+    expect([2, 3].map((r) => sheet.get(r)!.get('L'))).toEqual([4, 3]);
+  });
+
+  it('drops the old log when the new file cannot be read', async () => {
+    saveTemplate(makeTemplate());
+    await convertPage();
+    await loadLog([[MONDAY, 'Alpha', 2]]);
+
+    const file = new File([], 'made-up');
+    file.arrayBuffer = () => Promise.reject(new Error('cannot read'));
+    Object.defineProperty(input('log'), 'files', { value: [file], configurable: true });
+    input('log').dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(status()).toContain('cannot read'));
+    expect(hours()).toEqual([]);
+    expect(download().disabled).toBe(true);
+  });
+
   it('includes and excludes a weekend day', async () => {
     saveSettings(NO_TOP_UP);
     await convertPage();
@@ -249,6 +288,18 @@ describe('settings page', () => {
     change('from', '');
     expect(loadSettings().from).toBeNull();
     expect(DEFAULT_SETTINGS.topUp).toEqual({ enabled: true, minLogged: 6, target: 8 });
+  });
+
+  it('refuses a default date it could not read back, and keeps the settings', async () => {
+    const saved = { ...DEFAULT_SETTINGS, merge: false, excludedWeekends: ['2026-03-07'] };
+    saveSettings(saved);
+    await settingsPage();
+    expect(input('from').max).toBe('9999-12-31');
+    expect(input('to').max).toBe('9999-12-31');
+
+    change('from', '20266-03-01');
+    expect(status()).toBe('Invalid settings: from');
+    expect(loadSettings()).toEqual(saved);
   });
 
   it.each(['-1', '25', ''])('rejects the number "%s"', async (value) => {
