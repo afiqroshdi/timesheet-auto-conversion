@@ -37,6 +37,7 @@ Open the address that the command prints.
 - **Date range:** the month of the latest log entry, unless you set other dates.
 - **Hours:** To minus From, rounded up to 0.5 for each log entry. An entry without a date or time,
   or with To not after From, is skipped with a warning.
+- **Overlap:** two entries on one date with overlapping times get a warning. Both are still converted.
 - **Task match:** the Details text is matched to a task in `Codes`, ignoring case.
 - **Merge:** rows with the same date, charge code, BT Id and description become one row.
 - **Spread:** an entry of kind `Spread` is not uploaded. The top-up gives its hours to other work

@@ -28,6 +28,7 @@ function parseLog(bytes: Uint8Array): { entries: LogEntry[]; warnings: Warning[]
   const entries: LogEntry[] = [];
   const warnings: Warning[] = [];
   let date: string | undefined;
+  const spans: { row: number; date: string; from: number; to: number }[] = [];
 
   for (const [row, cells] of readSheet(bytes, 'Log')) {
     if (row < FIRST_DATA_ROW) continue;
@@ -47,6 +48,17 @@ function parseLog(bytes: Uint8Array): { entries: LogEntry[]; warnings: Warning[]
       warnings.push({ row, date, message: 'Check time' });
     } else {
       entries.push({ row, date, details: str(task), hours: roundHours(from, to) });
+      // Times that only touch (10:00 to 10:00) are not an overlap.
+      for (const other of spans) {
+        if (
+          other.date === date &&
+          minutesBetween(from, other.to) > 0 &&
+          minutesBetween(other.from, to) > 0
+        ) {
+          warnings.push({ row, date, message: `Overlap with row ${other.row}` });
+        }
+      }
+      spans.push({ row, date, from, to });
     }
   }
   return { entries, warnings };

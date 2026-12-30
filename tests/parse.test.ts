@@ -103,12 +103,24 @@ describe('parseWorkbook log', () => {
     ]);
   });
 
+  it('warns about overlapping times on one date and keeps both entries', () => {
+    const at = (hour: number) => hour / 24;
+    const { entries, warnings } = parse([
+      log(46357, 'Task A', at(9), at(11)),
+      log(null, 'Task B', at(10), at(12)),
+      log(null, 'Task C', at(12), at(13)), // touches B, no overlap
+      log(46358, 'Task D', at(9), at(11)), // same times, another date
+    ]);
+    expect(entries.map((e) => e.row)).toEqual([5, 6, 7, 8]);
+    expect(warnings).toEqual([{ row: 6, date: '2026-12-01', message: 'Overlap with row 5' }]);
+  });
+
   it('ignores fully empty rows and keeps the date across them', () => {
     const { entries, warnings } = parse([
       log(46357, 'Task A', NINE, TEN),
       log(null, null, null, null), // only formula columns filled
       log('', '', '', ''),
-      log(null, 'Task B', NINE, TEN),
+      log(null, 'Task B', TEN, 11 / 24),
     ]);
     expect(entries.map((e) => [e.row, e.date])).toEqual([
       [5, '2026-12-01'],
