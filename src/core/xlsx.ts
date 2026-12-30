@@ -16,7 +16,10 @@ function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
 function parseXml(files: Record<string, Uint8Array>, path: string): Document {
   const data = files[path];
   if (!data) throw new Error(NOT_XLSX);
-  return new DOMParser().parseFromString(strFromU8(data), 'application/xml');
+  const doc = new DOMParser().parseFromString(strFromU8(data), 'application/xml');
+  // DOMParser does not throw on malformed XML; it returns a parsererror element.
+  if (doc.getElementsByTagNameNS('*', 'parsererror').length) throw new Error(NOT_XLSX);
+  return doc;
 }
 
 // Matches on the local name, so files with a namespace prefix (x:row) work too.

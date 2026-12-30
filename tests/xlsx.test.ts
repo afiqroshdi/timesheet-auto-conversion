@@ -54,6 +54,18 @@ describe('readSheet', () => {
     expect(row.has('B')).toBe(false);
   });
 
+  it('reads the sheet with the given name, not the first', () => {
+    const s = readSheet(makeXlsx({ Other: [['wrong']], Log: [['Task A']] }), 'Log');
+    expect(s.get(1)!.get('A')).toBe('Task A');
+  });
+
+  it('rejects malformed XML inside the file', () => {
+    const bytes = patch(makeXlsx({ Log: [['Task A'], ['Task B']] }), {
+      [SHEET1]: (xml) => xml.slice(0, xml.indexOf('<row r="2">')),
+    });
+    expect(() => readSheet(bytes, 'Log')).toThrow('not an Excel (.xlsx) file');
+  });
+
   it('names the missing sheet', () => {
     expect(() => readSheet(makeXlsx({ Other: [] }), 'Log')).toThrow('Sheet "Log" not found');
   });
