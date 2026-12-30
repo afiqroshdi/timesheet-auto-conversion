@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import type { Cell } from '../src/core/xlsx';
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -46,5 +46,31 @@ export function makeXlsx(sheets: Record<string, Cell[][]>): Uint8Array {
   names.forEach((n, i) => {
     files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheets[n]));
   });
+  return zipSync(files);
+}
+
+export const TEMPLATE_HEADERS = Array.from({ length: 17 }, (_, i) => `Header ${i + 1}`);
+
+/** A made-up filled upload file: 17 headers and one data row with a styled date cell. */
+export function makeTemplate(): Uint8Array {
+  const columns = [...'ABCDEFGHIJKLMNOPQ'];
+  const header = columns
+    .map((c, i) => `<c r="${c}1"${i ? '' : ' s="1"'} t="s"><v>${i}</v></c>`)
+    .join('');
+  const strings = [...TEMPLATE_HEADERS, '01.01.2026'].map((s) => `<si><t>${s}</t></si>`).join('');
+  const sheet =
+    `${XML}\r\n<worksheet xmlns="${MAIN}"><dimension ref="A1:Q2"/><cols><col min="1" max="1" width="11" style="1"/></cols>` +
+    `<sheetData><row r="1" spans="1:17">${header}</row>` +
+    '<row r="2" spans="1:17"><c r="A2" s="1" t="s"><v>17</v></c></row>' +
+    '</sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+
+  const files = unzipSync(makeXlsx({ ZDA: [] }));
+  files['xl/worksheets/sheet1.xml'] = strToU8(sheet);
+  files['xl/sharedStrings.xml'] = strToU8(
+    `${XML}\n<sst xmlns="${MAIN}" count="18" uniqueCount="18">${strings}</sst>`,
+  );
+  files['xl/styles.xml'] = strToU8(
+    `${XML}<styleSheet xmlns="${MAIN}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="49"/></cellXfs></styleSheet>`,
+  );
   return zipSync(files);
 }
