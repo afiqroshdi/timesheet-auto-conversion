@@ -135,7 +135,7 @@ export function renderConvertPage(root: HTMLElement): void {
     return el(
       'table',
       {},
-      el('thead', {}, el('tr', {}, ...head.map((text) => el('th', { scope: 'col', textContent: text })))),
+      el('thead', {}, el('tr', {}, ...head.map((text) => el('th', { scope: 'col', className: text === 'Hours' ? 'hours' : '', textContent: text })))),
       el('tbody', {}, ...body),
     );
   }
@@ -207,7 +207,13 @@ export function renderConvertPage(root: HTMLElement): void {
     );
   }
 
+  dropzone.addEventListener('dragover', () => dropzone.classList.add('over'));
+  for (const type of ['dragleave', 'drop']) {
+    dropzone.addEventListener(type, () => dropzone.classList.remove('over'));
+  }
+
   root.replaceChildren(
+    el('h1', { textContent: 'Convert work log' }),
     el(
       'section',
       { className: 'glass' },

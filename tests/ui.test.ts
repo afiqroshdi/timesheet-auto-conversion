@@ -351,5 +351,15 @@ describe('shell', () => {
     location.hash = '#settings';
     await vi.waitFor(() => expect(root.querySelector('input[name="import"]')).not.toBeNull());
     expect(root.querySelector('[aria-current="page"]')!.textContent).toBe('Settings');
+
+    // A file dropped on a file input reaches it; anywhere else it is stopped.
+    for (const type of ['dragover', 'drop']) {
+      const onInput = new Event(type, { bubbles: true, cancelable: true });
+      root.querySelector('input[name="import"]')!.dispatchEvent(onInput);
+      expect(onInput.defaultPrevented).toBe(false);
+      const beside = new Event(type, { bubbles: true, cancelable: true });
+      root.querySelector('nav')!.dispatchEvent(beside);
+      expect(beside.defaultPrevented).toBe(true);
+    }
   });
 });

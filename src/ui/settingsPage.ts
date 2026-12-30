@@ -84,6 +84,7 @@ export function renderSettingsPage(root: HTMLElement): void {
   );
 
   root.replaceChildren(
+    el('h1', { textContent: 'Settings' }),
     el(
       'section',
       { className: 'glass' },

@@ -22,6 +22,17 @@ function show(): void {
 
 window.addEventListener('hashchange', show);
 // A file dropped next to the drop zone must not replace the app.
-window.addEventListener('dragover', (event) => event.preventDefault());
-window.addEventListener('drop', (event) => event.preventDefault());
+// A drop on a file input is left to the browser, which fills the input.
+function keepApp(event: Event): void {
+  if (!(event.target instanceof HTMLInputElement && event.target.type === 'file')) event.preventDefault();
+}
+window.addEventListener('dragover', keepApp);
+window.addEventListener('drop', keepApp);
+
+// Only Chromium draws an SVG filter in backdrop-filter; others would lose the blur.
+const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } })
+  .userAgentData?.brands;
+if (brands?.some((b) => b.brand === 'Chromium') && window.CSS?.supports('backdrop-filter', 'url(#x)')) {
+  document.documentElement.classList.add('refract');
+}
 show();
