@@ -3,3 +3,7 @@ reference for claude/
 *.xlsx
 *.xlsm
 HANDOFF.md
+node_modules/
+dist/
+test-results/
+.superpowers/
