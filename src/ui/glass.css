@@ -57,6 +57,8 @@
 
 html {
   background: var(--base);
+  /* Focused controls are not scrolled under the sticky bars. */
+  scroll-padding-block: 76px 150px;
 }
 
 body {
@@ -435,6 +437,11 @@ td {
   vertical-align: middle;
 }
 
+/* The table clips, so a long task name or code must wrap. */
+td {
+  overflow-wrap: anywhere;
+}
+
 th {
   position: sticky;
   top: 68px; /* below the tab bar */
@@ -494,6 +501,8 @@ footer.glass {
 .reason {
   flex: 1;
   min-width: 12rem;
+  max-height: 4.5em;
+  overflow-y: auto;
   color: var(--muted);
   font-size: 0.9rem;
 }
