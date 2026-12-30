@@ -34,15 +34,21 @@ export function renderConvertPage(root: HTMLElement): void {
   const notices = el('div', { className: 'notices' });
   const table = el('div', { className: 'glass-solid' });
   const footer = el('footer', { className: 'glass' });
+  // The dates in use, as last worked out by update().
+  const shown = { from: '', to: '' };
 
-  async function readFile(file: File, use: (bytes: Uint8Array) => void): Promise<void> {
+  async function readFile(
+    file: File,
+    use: (bytes: Uint8Array) => void,
+    newLog = false,
+  ): Promise<void> {
     error.textContent = '';
     try {
       use(new Uint8Array(await file.arrayBuffer()));
     } catch (e) {
       error.textContent = `${file.name}: ${message(e)}`;
     }
-    update();
+    update(newLog);
   }
 
   function loadLog(file: File): Promise<void> {
@@ -52,7 +58,7 @@ export function renderConvertPage(root: HTMLElement): void {
     splitIds.clear();
     return readFile(file, (bytes) => {
       log = parseWorkbook(bytes);
-    });
+    }, true);
   }
 
   const loadTemplateFile = (file: File) =>
@@ -77,6 +83,10 @@ export function renderConvertPage(root: HTMLElement): void {
     input.addEventListener('change', () => {
       range[key] = input.value || null;
       update();
+    });
+    // Only the value is written: drawing the page again here would swallow the click that took the focus.
+    input.addEventListener('blur', () => {
+      input.value = shown[key];
     });
   }
 
@@ -151,7 +161,7 @@ export function renderConvertPage(root: HTMLElement): void {
     }
   }
 
-  function update(): void {
+  function update(newLog = false): void {
     const settings = loadSettings();
     const chosen = { from: range.from ?? settings.from, to: range.to ?? settings.to };
     const result: ConvertResult | null = log
@@ -160,9 +170,11 @@ export function renderConvertPage(root: HTMLElement): void {
     const rows = applySplits(result?.rows ?? [], splitIds);
     const template = loadTemplate();
 
-    // A date field that is being typed in is left alone.
-    for (const [input, value] of [[from, result?.from ?? chosen.from], [to, result?.to ?? chosen.to]] as const) {
-      if (input !== document.activeElement) input.value = value ?? '';
+    shown.from = result?.from ?? chosen.from ?? '';
+    shown.to = result?.to ?? chosen.to ?? '';
+    // A date field that is being typed in is left alone, unless a new log has changed the dates.
+    for (const [input, value] of [[from, shown.from], [to, shown.to]] as const) {
+      if (newLog || input !== document.activeElement) input.value = value;
     }
     templateState.textContent = template ? 'Template: loaded' : 'Template: not loaded';
 
@@ -189,6 +201,7 @@ export function renderConvertPage(root: HTMLElement): void {
       const names = result!.missing.map((name) => name || '(no details)');
       reasons.push(`no charge code for ${names.join(', ')}`);
     }
+    if (result?.errors.length) reasons.push(`spreadsheet error in ${result.errors.join(', ')}`);
     const button = el('button', {
       type: 'button',
       name: 'download',

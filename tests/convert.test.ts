@@ -193,10 +193,48 @@ describe('missing charge code', () => {
     expect(missing).toEqual(['A']);
   });
 
+  it.each(['-', '?', '--', ' . '])('treats the placeholder "%s" as no charge code', (chargeCode) => {
+    const codes = new Map([['spread', code('Spread', { kind: 'Spread', chargeCode })]]);
+    const { rows, missing } = day([['Spread', 2]], { spread: false }, codes);
+    expect(rows[0].chargeCode).toBe('');
+    expect(missing).toEqual(['Spread']);
+  });
+
   it('ignores Spread tasks while spread is on, not while it is off', () => {
     const codes = new Map([['spread', code('Spread', { kind: 'Spread', chargeCode: '' })]]);
     expect(day([['Spread', 2]], {}, codes).missing).toEqual([]);
     expect(day([['Spread', 2]], { spread: false }, codes).missing).toEqual(['Spread']);
+  });
+});
+
+describe('spreadsheet error text', () => {
+  const withField = (extra: Partial<Code>) => new Map([['a', code('A', extra)]]);
+
+  it.each(['#N/A', '#REF!', '#VALUE!', '#DIV/0!', '#NAME?', '#NUM!', '#NULL!'])('reports %s', (value) => {
+    expect(day([['A', 2]], {}, withField({ remark: value })).errors).toEqual([`A: remark is ${value}`]);
+  });
+
+  it.each<[keyof Code, string]>([
+    ['type', 'type'],
+    ['btId', 'BT Id'],
+    ['description', 'description'],
+    ['remark', 'remark'],
+  ])('checks the %s field', (key, label) => {
+    expect(day([['A', 2]], {}, withField({ [key]: '#REF!' })).errors).toEqual([`A: ${label} is #REF!`]);
+  });
+
+  it('checks a description taken from Details, and reports each task once', () => {
+    expect(day([['#N/A', 1], ['#N/A', 1]]).errors).toEqual(['#N/A: description is #N/A']);
+  });
+
+  it('allows other text that starts with or holds #', () => {
+    const codes = withField({ description: '#12 follow-up', remark: 'see #N/A list' });
+    expect(day([['A', 2]], {}, codes).errors).toEqual([]);
+  });
+
+  it('ignores rows that are not uploaded', () => {
+    const codes = new Map([['spread', code('Spread', { kind: 'Spread', remark: '#N/A' })]]);
+    expect(day([['Spread', 2]], {}, codes).errors).toEqual([]);
   });
 });
 
@@ -229,6 +267,7 @@ describe('date range and weekends', () => {
       warnings: [],
       weekends: [],
       missing: [],
+      errors: [],
       from: '',
       to: '',
     });

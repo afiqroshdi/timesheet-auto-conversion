@@ -9,15 +9,17 @@ const MONDAY = 46083;
 const SATURDAY = 46088;
 
 /** A made-up log. Each entry is [date serial, task, hours from 08:00]. */
-function makeLog(entries: [number, string, number][]): Uint8Array {
+function makeLog(
+  entries: [number, string, number][],
+  codes: Cell[][] = [
+    ['Alpha', 'CODE-A'],
+    ['Beta', 'CODE-B'],
+  ],
+): Uint8Array {
   const head: Cell[][] = [[], [], [], []];
   const log = entries.map(([date, task, hours]): Cell[] => [
     date, null, null, task, 8 / 24, (8 + hours) / 24,
   ]);
-  const codes: Cell[][] = [
-    ['Alpha', 'CODE-A'],
-    ['Beta', 'CODE-B'],
-  ];
   return makeXlsx({ Log: [...head, ...log], Codes: [...head, ...codes] });
 }
 
@@ -147,6 +149,42 @@ describe('convert page', () => {
     expect(download().disabled).toBe(true);
     expect(reason()).toContain('<b>Unknown</b>, (no details)');
     expect(root.querySelector('b')).toBeNull();
+  });
+
+  it('disables Download for spreadsheet error text and names the task and why', async () => {
+    saveTemplate(makeTemplate());
+    saveSettings(NO_TOP_UP);
+    await convertPage();
+    choose('log', makeLog([[MONDAY, 'Alpha', 2]], [['Alpha', 'CODE-A', '', '', '', '#N/A']]));
+
+    await vi.waitFor(() => expect(hours()).toHaveLength(1));
+    expect(download().disabled).toBe(true);
+    expect(reason()).toContain('Alpha: remark is #N/A');
+  });
+
+  it('writes the new dates into a focused date field when a log is loaded', async () => {
+    await convertPage();
+    await loadLog([[MONDAY, 'Alpha', 2]]);
+
+    for (const [name, value] of [['from', '2026-04-01'], ['to', '2026-04-30']]) {
+      choose('log', makeLog([[MONDAY, 'Alpha', 2]]));
+      await vi.waitFor(() => expect(input(name).value).toContain('2026-03'));
+      input(name).focus();
+      choose('log', makeLog([[MONDAY + 31, 'Alpha', 2]]));
+      await vi.waitFor(() => expect(input(name).value).toBe(value));
+      expect(document.activeElement).toBe(input(name));
+    }
+  });
+
+  it('shows the dates in use again when a cleared date field is left', async () => {
+    await convertPage();
+    await loadLog([[MONDAY, 'Alpha', 2]]);
+
+    input('from').focus();
+    change('from', '');
+    expect(input('from').value).toBe('');
+    input('from').blur();
+    expect(input('from').value).toBe('2026-03-01');
   });
 
   it('downloads a file named after the month of the range', async () => {

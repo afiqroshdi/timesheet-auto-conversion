@@ -74,6 +74,35 @@ describe('parseWorkbook log', () => {
     ]);
   });
 
+  it('skips times outside one day and warns', () => {
+    const { entries, warnings } = parse([
+      log(46357, 'Task A', NINE, 17.3),
+      log(null, 'Task B', -0.1, TEN),
+      log(null, 'Task C', 23 / 24, 1),
+    ]);
+    expect(entries.map((e) => [e.row, e.hours])).toEqual([[7, 1]]);
+    expect(warnings).toEqual([
+      { row: 5, date: '2026-12-01', message: 'Check time' },
+      { row: 6, date: '2026-12-01', message: 'Check time' },
+    ]);
+  });
+
+  it('warns on a date before 2000 and does not carry the earlier date past it', () => {
+    const { entries, warnings } = parse([
+      log(46357, 'Task A', NINE, TEN),
+      log(1.12, 'Task B', NINE, TEN),
+      log(null, 'Task C', NINE, TEN),
+      log(36525, 'Task D', NINE, TEN), // 1999-12-31
+      log(36526, 'Task E', NINE, TEN), // 2000-01-01
+    ]);
+    expect(entries.map((e) => [e.row, e.date])).toEqual([[5, '2026-12-01'], [9, '2000-01-01']]);
+    expect(warnings).toEqual([
+      { row: 6, message: 'Date?' },
+      { row: 7, message: 'Date?' },
+      { row: 8, message: 'Date?' },
+    ]);
+  });
+
   it('ignores fully empty rows and keeps the date across them', () => {
     const { entries, warnings } = parse([
       log(46357, 'Task A', NINE, TEN),
@@ -116,6 +145,15 @@ describe('parseWorkbook codes', () => {
       ['d', 'X', '', '', '', '', 'Holiday'],
     ]);
     expect([...codes.values()].map((c) => c.kind)).toEqual(['Work', 'Work', 'Leave', 'Holiday']);
+  });
+
+  it('warns about an unknown kind, not about an empty one', () => {
+    const { warnings } = parse([], [
+      ['a'],
+      ['Task B', 'X', '', '', '', '', 'Other'],
+      ['c', 'X', '', '', '', '', 'leave'],
+    ]);
+    expect(warnings).toEqual([{ message: 'Task Task B: unknown Kind "Other", treated as Work' }]);
   });
 
   it('skips rows without a task and keeps the first of a repeated task', () => {

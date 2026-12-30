@@ -20,11 +20,23 @@ export interface ConvertResult {
   warnings: Warning[];
   weekends: string[];
   missing: string[];
+  /** Uploaded rows that hold spreadsheet error text. Any entry blocks the download. */
+  errors: string[];
   from: string;
   to: string;
 }
 
 const isWeekend = (date: string): boolean => [0, 6].includes(new Date(date).getUTCDay());
+
+const ERROR_TEXTS = ['#N/A', '#REF!', '#VALUE!', '#DIV/0!', '#NAME?', '#NUM!', '#NULL!'];
+
+/** The row fields that come from free cells and reach the upload, with their Codes headings. */
+const TEXT_FIELDS = [
+  ['type', 'type'],
+  ['btId', 'BT Id'],
+  ['description', 'description'],
+  ['remark', 'remark'],
+] as const;
 
 const round2 = (hours: number): number => Math.round(hours * 100) / 100;
 
@@ -37,8 +49,10 @@ function monthOf(date: string): [string, string] {
 }
 
 function toRow(entry: LogEntry, code: Code | undefined, merge: boolean): OutputRow {
-  // A text starting with # is a spreadsheet error, not a charge code.
-  const chargeCode = !code || code.chargeCode.startsWith('#') ? '' : code.chargeCode;
+  // A text starting with # is a spreadsheet error, and one without a letter or digit (like -)
+  // is a placeholder. Neither is a charge code.
+  const raw = code?.chargeCode ?? '';
+  const chargeCode = raw.startsWith('#') || !/[\p{L}\p{N}]/u.test(raw) ? '' : raw;
   const btId = code?.btId ?? '';
   const description = code?.description || entry.details;
   const id = [entry.date, chargeCode, btId, description].join('|');
@@ -70,6 +84,7 @@ export function convert(
 
   const rows = new Map<string, OutputRow>();
   const missing = new Map<string, string>();
+  const errors = new Set<string>();
   const logged = new Map<string, number>();
   const spread = new Map<string, number>();
   const add = (map: Map<string, number>, date: string, hours: number) =>
@@ -85,6 +100,12 @@ export function convert(
       continue;
     }
     if (!row.chargeCode && !missing.has(key)) missing.set(key, entry.details);
+    // Checked before merging, which keeps only the first entry's type and remark.
+    for (const [field, label] of TEXT_FIELDS) {
+      if (ERROR_TEXTS.includes(row[field])) {
+        errors.add(`${row.task || '(no details)'}: ${label} is ${row[field]}`);
+      }
+    }
     const merged = rows.get(row.id);
     if (merged) merged.hours += row.hours;
     else rows.set(row.id, row);
@@ -113,6 +134,7 @@ export function convert(
     warnings,
     weekends,
     missing: [...missing.values()],
+    errors: [...errors],
     from,
     to,
   };
