@@ -3,6 +3,12 @@
 A web app that converts a work log spreadsheet into the SAP ZDA upload file. It runs entirely in
 the browser: no backend, and no data is sent anywhere.
 
+## Online
+
+<https://afiqroshdi.github.io/timesheet-auto-conversion/>
+
+Every push to `main` builds and publishes the site. Your files still stay in your browser.
+
 ## Run
 
 Needs Node.js 22.22.2 or later in the 22 line, 24.15 or later in the 24 line, or 26 or later.
